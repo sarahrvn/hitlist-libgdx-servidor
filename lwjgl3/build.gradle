@@ -1,0 +1,145 @@
+buildscript {
+  repositories {
+    gradlePluginPortal()
+  }
+  dependencies {
+    classpath "io.github.fourlastor:construo:1.7.1"
+  }
+}
+
+plugins {
+  id "application"
+}
+
+apply plugin: "io.github.fourlastor.construo"
+
+import io.github.fourlastor.construo.Target
+
+// ===============================
+// CONFIGURACIÓN PRINCIPAL
+// ===============================
+
+application {
+  // MAIN CORRECTO: launcher LWJGL3 del servidor
+  mainClass = "com.punchline.hitlist.lwjgl3.ServidorLauncher"
+}
+
+// Assets
+sourceSets.main.resources.srcDirs += [ rootProject.file("assets").path ]
+
+// Java
+java {
+  sourceCompatibility = JavaVersion.VERSION_1_8
+  targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+if (JavaVersion.current().isJava9Compatible()) {
+  tasks.withType(JavaCompile).configureEach {
+    options.release.set(8)
+  }
+}
+
+// ===============================
+// DEPENDENCIAS
+// ===============================
+
+dependencies {
+  implementation project(":core")
+
+  implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+  implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+
+  implementation "com.badlogicgames.gdx:gdx-box2d-platform:$gdxVersion:natives-desktop"
+  implementation "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+
+  implementation("com.badlogicgames.gdx:gdx-tools:$gdxVersion") {
+    exclude group: "com.badlogicgames.gdx", module: "gdx-backend-lwjgl"
+  }
+}
+
+// ===============================
+// JAR EJECUTABLE (para jarwin)
+// ===============================
+
+jar {
+  archiveFileName.set("ServidorHitlist.jar")
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+  from {
+    configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+  }
+
+  exclude(
+    "META-INF/INDEX.LIST",
+    "META-INF/*.SF",
+    "META-INF/*.DSA",
+    "META-INF/*.RSA"
+  )
+
+  manifest {
+    attributes "Main-Class": "com.punchline.hitlist.lwjgl3.ServidorLauncher"
+  }
+
+  doLast {
+    archiveFile.get().asFile.setExecutable(true, false)
+  }
+}
+
+// Compatibilidad con LibGDX
+tasks.register("dist") {
+  dependsOn "jar"
+}
+
+// ===============================
+// EJECUTAR DESDE EL IDE
+// ===============================
+
+def os = System.properties["os.name"].toLowerCase()
+
+run {
+  workingDir = rootProject.file("assets").path
+  if (os.contains("mac")) {
+    jvmArgs += "-XstartOnFirstThread"
+  }
+}
+
+// ===============================
+// CONSTRUO → EJECUTABLE (.exe)
+// ===============================
+
+construo {
+  name.set("ServidorHitlist")
+  humanName.set("Servidor Hitlist")
+  version.set("$projectVersion")
+
+  targets.configure {
+
+    register("winX64", Target.Windows) {
+      architecture.set(Target.Architecture.X86_64)
+      icon.set(project.file("icons/logo.png"))
+      jdkUrl.set(
+        "https://github.com/adoptium/temurin17-binaries/releases/download/" +
+          "jdk-17.0.15%2B6/OpenJDK17U-jdk_x64_windows_hotspot_17.0.15_6.zip"
+      )
+      // useConsole.set(true) // activá esto si querés consola visible
+    }
+
+    register("linuxX64", Target.Linux) {
+      architecture.set(Target.Architecture.X86_64)
+      jdkUrl.set(
+        "https://github.com/adoptium/temurin17-binaries/releases/download/" +
+          "jdk-17.0.15%2B6/OpenJDK17U-jdk_x64_linux_hotspot_17.0.15_6.tar.gz"
+      )
+    }
+
+    register("macX64", Target.MacOs) {
+      architecture.set(Target.Architecture.X86_64)
+      identifier.set("com.punchline.hitlist.servidor")
+      macIcon.set(project.file("icons/logo.icns"))
+      jdkUrl.set(
+        "https://github.com/adoptium/temurin17-binaries/releases/download/" +
+          "jdk-17.0.15%2B6/OpenJDK17U-jdk_x64_mac_hotspot_17.0.15_6.tar.gz"
+      )
+    }
+  }
+}
